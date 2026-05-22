@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor de PDF - Google Drive</title>
+    <!-- Tailwind CSS para el diseño rápido y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para los íconos -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        /* Animación suave para transiciones */
+        body { transition: background-color 0.3s, color 0.3s; }
+        
+        /* Ocultar barra de desplazamiento en el contenedor principal si no es necesaria */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col font-sans overflow-hidden">
+
+    <!-- Barra Superior (Header) -->
+    <header class="bg-yellow-600 text-white p-4 shadow-lg flex flex-col md:flex-row justify-between items-center z-10 gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-white text-yellow-600 p-2 rounded-lg">
+                <i class="fa-solid fa-file-pdf text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold leading-tight">Ficha Macro</h1>
+                <p class="text-indigo-200 text-xs">Centro de Gobierno</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área Principal (Visor / Iframe) -->
+    <main class="flex-grow w-full relative bg-slate-200 flex flex-col items-center justify-center">
+        
+        <!-- Indicador de Carga -->
+        <div id="loading" class="absolute inset-0 bg-slate-200/80 backdrop-blur-sm flex flex-col items-center justify-center z-20 transition-opacity duration-300">
+            <i class="fa-solid fa-circle-notch fa-spin text-5xl text-indigo-600 mb-4"></i>
+            <p class="text-slate-700 font-medium text-lg">Cargando documento...</p>
+        </div>
+
+        <!-- Mensaje de Error (Oculto por defecto) -->
+        <div id="errorMessage" class="absolute z-10 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded shadow-md max-w-md hidden">
+            <p class="font-bold flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> Error de enlace</p>
+            <p class="text-sm mt-1">Por favor, asegúrate de ingresar un enlace válido de archivo de Google Drive.</p>
+        </div>
+
+        <!-- Iframe donde se renderiza el PDF -->
+        <iframe 
+            id="pdfFrame" 
+            class="w-full h-full border-none shadow-inner bg-white" 
+            allow="autoplay; encrypted-media" 
+            allowfullscreen>
+        </iframe>
+    </main>
+
+    <script>
+        // Enlace predeterminado proporcionado por el usuario
+        const defaultUrl = 'https://drive.google.com/file/d/1WqLZT_Bfh54cXBT_eJqoaxFQwGDkRxy7/view?usp=sharing';
+        
+        // Referencias a elementos del DOM
+        const pdfFrame = document.getElementById('pdfFrame');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+
+        /**
+         * Transforma un enlace estándar de Google Drive en un enlace de vista previa incrustable.
+         * Extrae el ID del archivo y lo formatea como /preview.
+         */
+        function getEmbeddableUrl(url) {
+            // Expresión regular para detectar el ID del archivo en un enlace de Google Drive
+            const driveRegex = /\/file\/d\/([a-zA-Z0-9_-]+)/;
+            const match = url.match(driveRegex);
+            
+            if (match && match[1]) {
+                const fileId = match[1];
+                return `https://drive.google.com/file/d/${fileId}/preview`;
+            }
+            return null; // Retorna null si no es un enlace válido de Drive
+        }
+
+        /**
+         * Carga el PDF en el iframe
+         */
+        function loadPdf(url) {
+            // Ocultar mensaje de error si estaba visible
+            errorMessage.classList.add('hidden');
+            
+            const embedUrl = getEmbeddableUrl(url);
+            
+            if (!embedUrl) {
+                // Mostrar error si la URL no es válida
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            // Mostrar pantalla de carga
+            loading.classList.remove('hidden');
+            loading.style.opacity = '1';
+            
+            // Asignar la URL transformada al iframe
+            pdfFrame.src = embedUrl;
+
+            // Ocultar la pantalla de carga una vez que el iframe termine de cargar
+            // Nota: El evento onload en iframes cross-origin a veces es bloqueado, 
+            // pero funciona bien con el endpoint preview de Google Drive.
+            pdfFrame.onload = () => {
+                loading.style.opacity = '0';
+                setTimeout(() => loading.classList.add('hidden'), 300); // Dar tiempo a la transición CSS
+            };
+
+            // Fallback de seguridad: ocultar el loading después de 3 segundos por si el evento load falla
+            setTimeout(() => {
+                loading.style.opacity = '0';
+                setTimeout(() => loading.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        // Inicializar la aplicación exclusivamente con el enlace fijo
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPdf(defaultUrl);
+        });
+    </script>
+</body>
+</html>
